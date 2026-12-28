@@ -1,0 +1,90 @@
+// Runs the finished OwlLook jar in one Minecraft version. Nothing here ends up in the release.
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+def targets = [
+		'26.2'  : [loader: '0.19.5', fabricApi: '0.161.2+26.2', modmenu: '20.0.5', sodium: 'mc26.2-0.9.4-fabric'],
+		'26.3'  : [loader: '0.19.5', fabricApi: '0.170.0+26.3', modmenu: '21.0.3', sodium: 'mc26.3-0.9.4-fabric'],
+		'26.4.1': [loader: '0.20.1', fabricApi: '0.170.1+26.4.1', modmenu: '22.0.0-rc.3', sodium: 'mc26.4-0.9.4-fabric'],
+]
+def minecraftVersion = projectDir.name
+def target = targets[minecraftVersion]
+
+base {
+	archivesName = "owllook-verify-$minecraftVersion"
+}
+
+repositories {
+	maven {
+		url = 'https://maven.terraformersmc.com/releases/'
+		content { includeGroup 'com.terraformersmc' }
+	}
+	maven {
+		url = 'https://api.modrinth.com/maven'
+		content { includeGroup 'maven.modrinth' }
+	}
+}
+
+sourceSets {
+	main {
+		// OwlLook's own source, compiled against this version to catch source-level breaks. The game
+		// itself runs the release jar instead.
+		java.srcDirs = [rootProject.file('src/main/java')]
+		resources.srcDirs = []
+	}
+	ingame {
+		java.srcDirs = [rootProject.file('verify/src/main/java')]
+		resources.srcDirs = [rootProject.file('verify/src/main/resources')]
+		compileClasspath += main.compileClasspath + main.output
+	}
+}
+
+configurations {
+	testedMods
+	sodiumMod { transitive = false }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:$minecraftVersion"
+	implementation "net.fabricmc:fabric-loader:${target.loader}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${target.fabricApi}"
+	compileOnly("com.terraformersmc:modmenu:${target.modmenu}") { transitive = false }
+
+	testedMods("net.fabricmc.fabric-api:fabric-api:${target.fabricApi}") { exclude group: 'net.fabricmc', module: 'fabric-loader' }
+	testedMods("com.terraformersmc:modmenu:${target.modmenu}") { transitive = false }
+	sodiumMod "maven.modrinth:sodium:${target.sodium}"
+}
+
+def ingameJar = tasks.register('ingameJar', Jar) {
+	from sourceSets.ingame.output
+	archiveClassifier = 'ingame'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 25
+	options.encoding = 'UTF-8'
+}
+
+// The suite is split into two parts, and each can run with or without Sodium. Every task starts its own game
+// in its own folder, so they can run at the same time.
+[false, true].each { withSodium ->
+	def parts = ['Camera', 'Controls'].collect { part ->
+		tasks.register("clientTest$part${withSodium ? 'Sodium' : ''}", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+			description = "Runs the ${part.toLowerCase()} checks in Minecraft $minecraftVersion with the release jar"
+			mods.setFrom(rootProject.tasks.named('jar'), ingameJar, configurations.testedMods)
+			if (withSodium) {
+				mods.from(configurations.sodiumMod)
+			}
+			jvmArgs.addAll('-Dfabric.client.gametest', "-Dowllook.verify.part=${part.toLowerCase()}", '-Xmx2G')
+			runDir = layout.buildDirectory.dir("run/$name")
+			// All versions download into one shared asset folder.
+			mustRunAfter targets.keySet().collect { ":verify-$it:downloadAssets" }
+		}
+	}
+	tasks.register("clientTest${withSodium ? 'Sodium' : ''}") {
+		group = 'verification'
+		description = "Runs all in-game checks in Minecraft $minecraftVersion with the release jar"
+		dependsOn parts
+	}
+}

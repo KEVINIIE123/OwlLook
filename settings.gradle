@@ -1,0 +1,29 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'owllook'
+
+// Test-only projects: each one runs the finished jar in one Minecraft version.
+['26.2', '26.3', '26.4.1'].each { version ->
+	// Git doesn't keep empty folders, and Gradle needs them.
+	file("verify/$version").mkdirs()
+	include "verify-$version"
+	project(":verify-$version").projectDir = file("verify/$version")
+	project(":verify-$version").buildFileName = '../verify.gradle'
+}
+
+// OneDrive locks files while it syncs them, which makes builds fail at random. In a OneDrive folder, everything
+// but the finished jar is therefore built in the user's Gradle folder.
+if (rootDir.path.contains('OneDrive')) {
+	gradle.beforeProject { project ->
+		project.layout.buildDirectory = new File(gradle.gradleUserHomeDir, "owllook-build/${project.name}")
+	}
+}
