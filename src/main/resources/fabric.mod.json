@@ -5,7 +5,7 @@
   "name": "OwlLook",
   "description": "Look around freely without turning your player. Adjustable zoom distance, camera collisions and zoom animations.",
   "authors": [
-    "OwlLook author"
+    "kevinkald"
   ],
   "license": "MIT",
   "icon": "assets/owllook/icon.png",
