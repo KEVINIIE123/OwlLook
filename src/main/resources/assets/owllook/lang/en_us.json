@@ -9,6 +9,8 @@
   "owllook.settings.milliseconds": "%s ms",
   "owllook.settings.zoom_distance": "Zoom Distance",
   "owllook.settings.zoom_distance.tooltip": "How far behind you the camera goes. Minecraft's own third-person view uses 4 blocks.",
+  "owllook.settings.scroll_to_zoom": "Scroll to Zoom",
+  "owllook.settings.scroll_to_zoom.tooltip": "On: the mouse wheel moves the camera closer or further away while you freelook, instead of switching hotbar slots. The next freelook starts at your zoom distance again.",
   "owllook.settings.camera_collisions": "Camera Collisions",
   "owllook.settings.camera_collisions.tooltip": "On: walls stop the camera.\nOff: the camera goes through blocks.",
   "owllook.settings.apply_to_f5": "Also Apply to F5",

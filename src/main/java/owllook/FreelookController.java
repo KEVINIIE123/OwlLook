@@ -20,6 +20,10 @@ public final class FreelookController {
 	private static final float INSIDE_HEAD_DISTANCE = 0.7f;
 	/** Degrees per unit of mouse movement, the same as {@link Entity#turn}. */
 	private static final float TURN_SPEED = 0.15f;
+	/** Each notch of the wheel multiplies or divides the distance by this, so it feels the same near and far. */
+	private static final double SCROLL_STEP = 1.15;
+	/** The camera covers about two thirds of the remaining way to the scrolled distance in this time. */
+	private static final double SCROLL_GLIDE_NANOS = 50_000_000.0;
 
 	private enum State {
 		/** Vanilla is in control. */
@@ -56,6 +60,13 @@ public final class FreelookController {
 
 	private long frameTime;
 	private float scaledDistance;
+
+	/** What scrolling multiplies the zoom distance by: where the camera is headed, and where it is by now. */
+	private float scrollTarget = 1.0f;
+	private float scroll = 1.0f;
+	private boolean stoppedByWall;
+	/** The value of {@link #scroll} that would put the camera exactly at the wall that stops it. */
+	private float scrollAtWall;
 
 	public FreelookController(OwlLookConfig config) {
 		this.config = config;
@@ -126,6 +137,9 @@ public final class FreelookController {
 			pitch = originalPitch(player.getViewXRot(1.0f));
 			zoom.jumpTo(0.0f);
 			scaledDistance = 0.0f;
+			scrollTarget = 1.0f;
+			scroll = 1.0f;
+			stoppedByWall = false;
 			client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		}
 
@@ -158,6 +172,38 @@ public final class FreelookController {
 		return true;
 	}
 
+	/** Moves the camera closer (positive) or further away. Returns whether the movement was used up. */
+	public boolean scrollCamera(double notches) {
+		if (state != State.ACTIVE || !config.scrollToZoom) {
+			return false;
+		}
+
+		if (stoppedByWall) {
+			if (notches <= 0) {
+				// Otherwise the camera would shoot off as soon as the wall is gone.
+				return true;
+			}
+
+			// Start from what the player sees, not from the distance behind the wall.
+			scroll = scrollAtWall;
+			scrollTarget = scrollAtWall;
+		}
+
+		scrollTarget = Math.clamp((float) (scrollTarget * Math.pow(SCROLL_STEP, -notches)),
+				OwlLookConfig.MIN_DISTANCE / config.zoomDistance, OwlLookConfig.MAX_DISTANCE / config.zoomDistance);
+		return true;
+	}
+
+	private void followWheel(long elapsedNanos) {
+		if (!config.scrollToZoom) {
+			scrollTarget = 1.0f;
+		}
+
+		int animationMillis = scrollTarget > scroll ? config.zoomOutMillis : config.zoomInMillis;
+		double covered = animationMillis == 0 ? 1.0 : 1.0 - Math.exp(-elapsedNanos / SCROLL_GLIDE_NANOS);
+		scroll += (float) ((scrollTarget - scroll) * covered);
+	}
+
 	/**
 	 * Called at the start of every camera update with the angles vanilla would use.
 	 *
@@ -168,7 +214,9 @@ public final class FreelookController {
 			return false;
 		}
 
-		frameTime = System.nanoTime();
+		long now = System.nanoTime();
+		followWheel(now - frameTime);
+		frameTime = now;
 
 		if (state == State.RETURNING) {
 			if (zoom.isDoneAt(frameTime)) {
@@ -215,10 +263,19 @@ public final class FreelookController {
 			near = config.applyToF5 ? configuredDistance(vanillaDistance, walls) : walls.limit(vanillaDistance);
 		}
 
-		float far = configuredDistance(vanillaDistance, walls);
+		float far = freelookDistance(vanillaDistance, walls);
 		float distance = Mth.lerp(zoom.valueAt(frameTime), near, far);
 		scaledDistance = distance * VANILLA_DISTANCE / vanillaDistance;
 		return distance;
+	}
+
+	private float freelookDistance(float vanillaDistance, WallCheck walls) {
+		float blocks = Math.clamp(config.zoomDistance * scroll, OwlLookConfig.MIN_DISTANCE, OwlLookConfig.MAX_DISTANCE);
+		float wanted = vanillaDistance * blocks / VANILLA_DISTANCE;
+		float possible = config.cameraCollisions ? walls.limit(wanted) : wanted;
+		stoppedByWall = possible < wanted * 0.99f;
+		scrollAtWall = scroll * possible / wanted;
+		return possible;
 	}
 
 	private float configuredDistance(float vanillaDistance, WallCheck walls) {

@@ -32,6 +32,7 @@ class OwlLookConfigTest {
 
 	private static void assertDefaults(OwlLookConfig config) {
 		assertEquals(4.0f, config.zoomDistance);
+		assertFalse(config.scrollToZoom);
 		assertTrue(config.cameraCollisions);
 		assertFalse(config.applyToF5);
 		assertEquals(250, config.zoomOutMillis);
@@ -48,6 +49,7 @@ class OwlLookConfigTest {
 	void savesAndLoadsEverythingIntoANewFolder() {
 		OwlLookConfig config = new OwlLookConfig();
 		config.zoomDistance = 12.5f;
+		config.scrollToZoom = true;
 		config.cameraCollisions = false;
 		config.applyToF5 = true;
 		config.zoomOutMillis = 0;
@@ -58,6 +60,7 @@ class OwlLookConfigTest {
 		OwlLookConfig loaded = OwlLookConfig.load(file);
 
 		assertEquals(12.5f, loaded.zoomDistance);
+		assertTrue(loaded.scrollToZoom);
 		assertFalse(loaded.cameraCollisions);
 		assertTrue(loaded.applyToF5);
 		assertEquals(0, loaded.zoomOutMillis);
@@ -94,7 +97,7 @@ class OwlLookConfigTest {
 
 	@Test
 	void resetRestoresDefaults() throws IOException {
-		OwlLookConfig config = loadFrom("{\"zoomDistance\": 20, \"cameraCollisions\": false, \"applyToF5\": true, \"zoomOutMillis\": 0, \"zoomInMillis\": 0, \"keyMode\": \"TOGGLE\"}");
+		OwlLookConfig config = loadFrom("{\"zoomDistance\": 20, \"scrollToZoom\": true, \"cameraCollisions\": false, \"applyToF5\": true, \"zoomOutMillis\": 0, \"zoomInMillis\": 0, \"keyMode\": \"TOGGLE\"}");
 		config.reset();
 		assertDefaults(config);
 	}

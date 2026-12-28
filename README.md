@@ -9,7 +9,7 @@ player keeps facing and moving the same way.
 ## Using it
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api).
-2. Put `owllook-1.0.0.jar` in your `mods` folder. The same file works for every version above.
+2. Put the OwlLook jar in your `mods` folder. The same file works for every version above.
 3. Hold **Left Alt** in game.
 
 You can change the key under Options > Controls > Key Binds, in the OwlLook category. To open the settings, use
@@ -18,11 +18,14 @@ You can change the key under Options > Controls > Key Binds, in the OwlLook cate
 | Setting | What it does | Default |
 |---|---|---|
 | Zoom Distance | How far behind you the camera goes, from 1 to 32 blocks | 4 blocks, like F5 |
+| Scroll to Zoom | The mouse wheel moves the camera closer or further away while you freelook, instead of switching hotbar slots | Off |
 | Camera Collisions | On: walls stop the camera. Off: it goes through blocks | On |
-| Also Apply to F5 | Uses the two settings above for the normal third-person view too | Off |
+| Also Apply to F5 | Uses Zoom Distance and Camera Collisions for the normal third-person view too | Off |
 | Zoom-Out Animation | How long the camera takes to move away, up to 1000 ms, or off | 250 ms |
 | Zoom-In Animation | How long the camera takes to come back, up to 1000 ms, or off | 200 ms |
 | Freelook Key | Hold the key, or press it once to start and again to stop | Hold |
+
+Scrolling only lasts until you stop freelooking. The next time, the camera starts at your Zoom Distance again.
 
 The settings are saved in `config/owllook.json`.
 

@@ -49,6 +49,10 @@ public final class OwlLookScreen extends Screen {
 				OwlLookConfig.MIN_DISTANCE, OwlLookConfig.MAX_DISTANCE, DISTANCE_STEP,
 				config.zoomDistance, value -> config.zoomDistance = (float) value,
 				OwlLookScreen::distanceText)));
+		rows.addChild(withTooltip("scroll_to_zoom", onOffButton(
+				"scroll_to_zoom",
+				() -> config.scrollToZoom,
+				() -> config.scrollToZoom = !config.scrollToZoom)));
 		rows.addChild(withTooltip("camera_collisions", onOffButton(
 				"camera_collisions",
 				() -> config.cameraCollisions,

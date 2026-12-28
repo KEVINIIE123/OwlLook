@@ -76,6 +76,7 @@ public final class OwlLookInGameTest implements FabricClientGameTest {
 			section("glide", this::releaseWhileStillMovingTheMouse);
 			section("instant", this::animationsOff);
 			section("distance", this::distances);
+			section("scroll", this::scrolling);
 			section("walls", this::walls);
 			section("culling", this::worldStaysVisibleInsideStone);
 		});
@@ -273,6 +274,90 @@ public final class OwlLookInGameTest implements FabricClientGameTest {
 		}
 	}
 
+	private void scrolling() {
+		holdFreelook();
+		pause(400);
+		int slot = hotbarSlot();
+		input.scroll(-1);
+		pause(200);
+		check("scroll off: the wheel switches the hotbar slot", hotbarSlot() != slot);
+		check("scroll off: the camera stays put", near(view().distance(), 4.0));
+		releaseFreelook();
+		pause(300);
+
+		OwlLook.CONFIG.scrollToZoom = true;
+		slot = hotbarSlot();
+		input.scroll(-1);
+		context.waitTicks(2);
+		check("scroll on: the wheel still switches slots without freelook", hotbarSlot() != slot);
+
+		slot = hotbarSlot();
+		holdFreelook();
+		pause(400);
+		input.scroll(-1);
+		pause(500);
+		check("scrolling down moves the camera away: " + view().distance(), near(view().distance(), 4.6));
+		input.scroll(2);
+		pause(500);
+		check("scrolling up brings it closer: " + view().distance(), near(view().distance(), 4.0 / 1.15));
+
+		input.scroll(-8);
+		double previous = view().distance();
+		boolean steady = true;
+		int between = 0;
+
+		for (Sample sample : sampleFor(500)) {
+			double distance = sample.view().distance();
+			steady &= distance >= previous - 1e-4;
+			between += distance > 3.6 && distance < 10.4 ? 1 : 0;
+			previous = distance;
+		}
+
+		check("the camera glides after the wheel, seen on the way " + between + " times", steady && between >= 1);
+		input.scroll(-60);
+		pause(600);
+		check("scrolling out stops at 32 blocks: " + view().distance(), near(view().distance(), 32.0));
+		input.scroll(60);
+		pause(600);
+		check("scrolling in stops at 1 block: " + view().distance(), near(view().distance(), 1.0));
+		check("scrolling in freelook doesn't switch slots", hotbarSlot() == slot);
+		check("scrolling doesn't change the setting", OwlLook.CONFIG.zoomDistance == 4.0f);
+		releaseFreelook();
+		pause(400);
+		check("back in first person after scrolling",
+				view().type() == CameraType.FIRST_PERSON && view().distance() < EXACT);
+
+		// The wall's near side is 3.5 blocks behind the player.
+		command("fill -6 100 -6 6 110 -4 minecraft:stone_bricks");
+		holdFreelook();
+		pause(400);
+		double atWall = view().distance();
+		check("the next freelook starts at the setting, up to the wall: " + atWall, atWall > 3.0 && atWall < 3.51);
+		input.scroll(-5);
+		pause(300);
+		input.scroll(1);
+		pause(500);
+		check("one notch brings the camera off the wall: " + view().distance(), near(view().distance(), atWall / 1.15));
+		input.scroll(-3);
+		pause(500);
+		input.scroll(-5);
+		command("fill -6 100 -6 6 110 -4 minecraft:air");
+		pause(400);
+		check("scrolling against a wall isn't saved up: " + view().distance(), view().distance() < 4.7);
+
+		OwlLook.CONFIG.zoomOutMillis = 0;
+		OwlLook.CONFIG.zoomInMillis = 0;
+		double before = view().distance();
+		input.scroll(-2);
+		context.waitTicks(2);
+		check("without animations scrolling is instant", near(view().distance(), before * 1.15 * 1.15));
+		OwlLook.CONFIG.scrollToZoom = false;
+		context.waitTicks(2);
+		check("turning the setting off goes back to the zoom distance", near(view().distance(), 4.0));
+		releaseFreelook();
+		context.waitTicks(3);
+	}
+
 	private void walls() {
 		// The wall's near side is 3.5 blocks behind the player. Up to 26.3, vanilla's own wall check lets the
 		// camera touch it (3.503), because it measures from the corners of the camera.
@@ -456,22 +541,24 @@ public final class OwlLookInGameTest implements FabricClientGameTest {
 		check("animation slider: " + label("Zoom-In Animation"),
 				OwlLook.CONFIG.zoomInMillis == 1000 && label("Zoom-In Animation").endsWith("1000 ms"));
 
+		OwlLook.CONFIG.scrollToZoom = false;
 		OwlLook.CONFIG.cameraCollisions = true;
 		OwlLook.CONFIG.applyToF5 = false;
 		OwlLook.CONFIG.keyMode = KeyMode.HOLD;
+		clickWidget("Scroll to Zoom", 0.5);
 		clickWidget("Camera Collisions", 0.5);
 		clickWidget("Also Apply to F5", 0.5);
 		clickWidget("Freelook Key", 0.5);
-		check("buttons change their settings", !OwlLook.CONFIG.cameraCollisions && OwlLook.CONFIG.applyToF5
+		check("buttons change their settings", OwlLook.CONFIG.scrollToZoom && !OwlLook.CONFIG.cameraCollisions && OwlLook.CONFIG.applyToF5
 				&& OwlLook.CONFIG.keyMode == KeyMode.TOGGLE);
-		check("buttons update their text", label("Camera Collisions").endsWith("OFF")
+		check("buttons update their text", label("Scroll to Zoom").endsWith("ON") && label("Camera Collisions").endsWith("OFF")
 				&& label("Also Apply to F5").endsWith("ON") && label("Freelook Key").endsWith("Toggle"));
 
 		float distance = OwlLook.CONFIG.zoomDistance;
 		clickWidget("Done", 0.5);
 		check("Done returns to the game", context.computeOnClient(mc -> mc.gui.screen() == null));
 		OwlLookConfig saved = OwlLookConfig.load(OwlLook.CONFIG_FILE);
-		check("the settings are saved", saved.zoomDistance == distance && !saved.cameraCollisions && saved.applyToF5
+		check("the settings are saved", saved.zoomDistance == distance && saved.scrollToZoom && !saved.cameraCollisions && saved.applyToF5
 				&& saved.zoomOutMillis == 0 && saved.zoomInMillis == 1000 && saved.keyMode == KeyMode.TOGGLE);
 
 		input.pressKey(InputConstants.KEY_K);
@@ -661,6 +748,10 @@ public final class OwlLookInGameTest implements FabricClientGameTest {
 		}
 
 		return Math.round(1000.0 * bright / (height * image.getWidth())) / 1000.0;
+	}
+
+	private int hotbarSlot() {
+		return context.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
 	}
 
 	private boolean active() {

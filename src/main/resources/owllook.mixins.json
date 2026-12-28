@@ -6,7 +6,8 @@
   "client": [
     "CameraMixin",
     "EntityMixin",
-    "LevelExtractorMixin"
+    "LevelExtractorMixin",
+    "MouseHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

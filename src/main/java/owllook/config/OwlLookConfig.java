@@ -24,6 +24,8 @@ public final class OwlLookConfig {
 
 	/** In blocks. 4 is the vanilla third-person distance. */
 	public float zoomDistance;
+	/** Whether the mouse wheel moves the camera closer or further away while freelooking. */
+	public boolean scrollToZoom;
 	public boolean cameraCollisions;
 	/** Whether distance and collisions also apply to the normal third-person view. */
 	public boolean applyToF5;
@@ -39,6 +41,7 @@ public final class OwlLookConfig {
 
 	public void reset() {
 		zoomDistance = 4.0f;
+		scrollToZoom = false;
 		cameraCollisions = true;
 		applyToF5 = false;
 		zoomOutMillis = 250;
